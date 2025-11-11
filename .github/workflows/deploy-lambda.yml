@@ -1,4 +1,4 @@
-name: Build and Upload Lambda ZIP (Dev + Demo)
+name: Build and Upload Lambda ZIP (Demo Only)
 
 on:
   push:
@@ -6,15 +6,17 @@ on:
       - main
 
 jobs:
-  upload-lambda:
+  upload-lambda-demo:
     runs-on: ubuntu-latest
 
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
-      LAMBDA_BUCKET_DEV: ${{ secrets.LAMBDA_BUCKET_DEV }}
       LAMBDA_BUCKET_DEMO: ${{ secrets.LAMBDA_BUCKET_DEMO }}
 
     steps:
+      # ===============================
+      # 1️⃣ Checkout & Build ZIP
+      # ===============================
       - name: Checkout Repository
         uses: actions/checkout@v4
 
@@ -26,31 +28,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # ===============================
-      # 1️⃣ Build ZIP once
-      # ===============================
       - name: Package Lambda
         run: |
           zip -r function.zip src node_modules
           echo "✅ Lambda ZIP built."
 
       # ===============================
-      # 2️⃣ Upload to DEV
-      # ===============================
-      - name: Configure AWS (Dev)
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEV }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEV }}
-          aws-region: ${{ secrets.AWS_REGION }}
-
-      - name: Upload to Dev Bucket
-        run: |
-          aws s3 cp function.zip s3://$LAMBDA_BUCKET_DEV/email-lambda.zip
-          echo "✅ Uploaded to DEV bucket: s3://$LAMBDA_BUCKET_DEV/email-lambda.zip"
-
-      # ===============================
-      # 3️⃣ Upload to DEMO
+      # 2️⃣ Upload to DEMO
       # ===============================
       - name: Configure AWS (Demo)
         uses: aws-actions/configure-aws-credentials@v4
@@ -59,7 +43,19 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEMO }}
           aws-region: ${{ secrets.AWS_REGION }}
 
+      - name: Verify Demo Account & Bucket
+        run: |
+          echo "🔍 Checking AWS identity..."
+          aws sts get-caller-identity
+          echo "🔍 Checking if bucket $LAMBDA_BUCKET_DEMO exists..."
+          if aws s3api head-bucket --bucket "$LAMBDA_BUCKET_DEMO" 2>/dev/null; then
+            echo "✅ Bucket confirmed in DEMO account."
+          else
+            echo "❌ Bucket $LAMBDA_BUCKET_DEMO not found. Did you run terraform apply for demo?"
+            exit 1
+          fi
+
       - name: Upload to Demo Bucket
         run: |
           aws s3 cp function.zip s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip
-          echo "✅ Uploaded to DEMO bucket: s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip"
+          echo "✅ Uploaded ZIP to DEMO bucket: s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip"
