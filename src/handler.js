@@ -1,7 +1,4 @@
-// src/handler.js
-const { SESClient, SendEmailCommand } = require("@aws-sdk/client-ses");
-
-const ses = new SESClient({ region: process.env.AWS_REGION || "us-east-1" });
+const sentEmails = new Set();
 
 exports.handler = async (event) => {
   console.log("📩 SNS Event:", JSON.stringify(event, null, 2));
@@ -10,6 +7,11 @@ exports.handler = async (event) => {
     try {
       const message = JSON.parse(record.Sns.Message);
       const { email, token } = message;
+
+      if (sentEmails.has(email)) {
+        console.log(`⚠️ Skipping duplicate email to ${email}`);
+        continue;
+      }
 
       const link = `https://${process.env.DOMAIN}/validateEmail?email=${encodeURIComponent(
         email
@@ -29,8 +31,8 @@ exports.handler = async (event) => {
       };
 
       await ses.send(new SendEmailCommand(params));
+      sentEmails.add(email);
       console.log(`✅ Sent verification email to ${email}`);
-      console.log("🚀 CI/CD test deployment triggered!");
     } catch (err) {
       console.error("❌ Error sending email:", err);
     }

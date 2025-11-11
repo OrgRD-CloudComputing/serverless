@@ -1,24 +1,21 @@
-name: Deploy Lambda to AWS (Demo)
+name: Build and Upload Lambda ZIP (Dev + Demo)
 
 on:
   push:
     branches:
       - main
-  pull_request:
-    types: [closed]
-    branches:
-      - main
 
 jobs:
-  deploy:
-    if: github.event.pull_request.merged == true || github.ref == 'refs/heads/main'
+  upload-lambda:
     runs-on: ubuntu-latest
 
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
+      LAMBDA_BUCKET_DEV: ${{ secrets.LAMBDA_BUCKET_DEV }}
+      LAMBDA_BUCKET_DEMO: ${{ secrets.LAMBDA_BUCKET_DEMO }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -27,32 +24,42 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: |
-          npm ci
-          cd terraform
-          echo "Dependencies ready"
+        run: npm ci
 
-      - name: Configure AWS credentials (Demo account)
+      # ===============================
+      # 1️⃣ Build ZIP once
+      # ===============================
+      - name: Package Lambda
+        run: |
+          zip -r function.zip src node_modules
+          echo "✅ Lambda ZIP built."
+
+      # ===============================
+      # 2️⃣ Upload to DEV
+      # ===============================
+      - name: Configure AWS (Dev)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEV }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEV }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Upload to Dev Bucket
+        run: |
+          aws s3 cp function.zip s3://$LAMBDA_BUCKET_DEV/email-lambda.zip
+          echo "✅ Uploaded to DEV bucket: s3://$LAMBDA_BUCKET_DEV/email-lambda.zip"
+
+      # ===============================
+      # 3️⃣ Upload to DEMO
+      # ===============================
+      - name: Configure AWS (Demo)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEMO }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEMO }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.9.8
-
-      - name: Package Lambda
+      - name: Upload to Demo Bucket
         run: |
-          zip -r terraform/function.zip src node_modules
-
-      - name: Terraform Init & Apply
-        working-directory: terraform
-        run: |
-          terraform init -reconfigure
-          terraform apply -auto-approve \
-            -var "sns_topic_arn=${{ secrets.SNS_TOPIC_ARN }}" \
-            -var "domain=demo.rutujad.me" \
-            -var "source_email=no-reply@rutujad.me"
+          aws s3 cp function.zip s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip
+          echo "✅ Uploaded to DEMO bucket: s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip"
