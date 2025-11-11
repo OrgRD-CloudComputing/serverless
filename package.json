@@ -1,0 +1,15 @@
+{
+  "name": "serverless-fork",
+  "version": "1.0.0",
+  "description": "This is my development fork for the **CSYE 6225 Cloud Computing – Serverless Assignment**.   All Lambda and Terraform implementation work will be done here and later merged into the organization’s repository.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-ses": "^3.927.0"
+  }
+}

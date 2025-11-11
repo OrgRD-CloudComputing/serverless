@@ -1,0 +1,53 @@
+name: Deploy Lambda to AWS (Demo)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+jobs:
+  deploy:
+    if: github.event.pull_request.merged == true || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          cd terraform
+          echo "Dependencies ready"
+
+      - name: Configure AWS credentials (Demo account)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEMO }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEMO }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Package Lambda
+        run: |
+          zip -r terraform/function.zip src node_modules
+
+      - name: Terraform Init & Apply
+        working-directory: terraform
+        run: |
+          terraform init -reconfigure
+          terraform apply -auto-approve \
+            -var "sns_topic_arn=${{ secrets.SNS_TOPIC_ARN }}" \
+            -var "domain=demo.rutujad.me" \
+            -var "source_email=no-reply@rutujad.me"
