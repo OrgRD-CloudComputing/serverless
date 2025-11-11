@@ -9,7 +9,6 @@ terraform {
 
 provider "aws" {
   region = var.region
-  profile = "demo"
 }
 
 # IAM role for Lambda
