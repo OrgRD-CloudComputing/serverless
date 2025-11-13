@@ -1,4 +1,4 @@
-name: Build and Upload Lambda ZIP (Demo Only)
+name: Build and Deploy Lambda (Demo)
 
 on:
   push:
@@ -6,56 +6,47 @@ on:
       - main
 
 jobs:
-  upload-lambda-demo:
+  deploy-lambda-demo:
     runs-on: ubuntu-latest
 
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
-      LAMBDA_BUCKET_DEMO: ${{ secrets.LAMBDA_BUCKET_DEMO }}
+      FUNCTION_NAME: "email-sender-lambda-demo" # must match Terraform
 
     steps:
-      # ===============================
-      # 1️⃣ Checkout & Build ZIP
-      # ===============================
-      - name: Checkout Repository
+      # 1️⃣ Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      # 2️⃣ Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
+      # 3️⃣ Install dependencies
       - name: Install dependencies
         run: npm ci
 
+      # 4️⃣ Package Lambda
       - name: Package Lambda
         run: |
-          zip -r function.zip src node_modules
-          echo "✅ Lambda ZIP built."
+          zip -r function.zip src node_modules package.json
+          ls -lh function.zip
 
-      # ===============================
-      # 2️⃣ Upload to DEMO
-      # ===============================
-      - name: Configure AWS (Demo)
+      # 5️⃣ Configure AWS
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID_DEMO }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY_DEMO }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Verify Demo Account & Bucket
+      # 6️⃣ Deploy to Lambda
+      - name: Deploy Lambda
         run: |
-          echo "🔍 Checking AWS identity..."
-          aws sts get-caller-identity
-          echo "🔍 Checking if bucket $LAMBDA_BUCKET_DEMO exists..."
-          if aws s3api head-bucket --bucket "$LAMBDA_BUCKET_DEMO" 2>/dev/null; then
-            echo "✅ Bucket confirmed in DEMO account."
-          else
-            echo "❌ Bucket $LAMBDA_BUCKET_DEMO not found. Did you run terraform apply for demo?"
-            exit 1
-          fi
-
-      - name: Upload to Demo Bucket
-        run: |
-          aws s3 cp function.zip s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip
-          echo "✅ Uploaded ZIP to DEMO bucket: s3://$LAMBDA_BUCKET_DEMO/email-lambda.zip"
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file fileb://function.zip \
+            --publish
+          echo "✅ Lambda updated successfully."
