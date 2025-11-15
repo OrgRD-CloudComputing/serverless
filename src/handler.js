@@ -12,7 +12,7 @@ exports.handler = async (event) => {
       const message = JSON.parse(record.Sns.Message);
       const { email, token } = message;
 
-      const link = `https://${process.env.DOMAIN}/validateEmail?email=${encodeURIComponent(
+      const link = `https://${process.env.DOMAIN}/v1/validateEmail?email=${encodeURIComponent(
         email
       )}&token=${token}`;
 
