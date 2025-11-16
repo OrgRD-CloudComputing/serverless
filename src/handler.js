@@ -1,8 +1,9 @@
 // src/handler.js
-const { SESClient, SendEmailCommand } = require("@aws-sdk/client-ses");
 
-// ✅ Create global SES client
-const ses = new SESClient({ region: process.env.AWS_REGION || "us-east-1" });
+const sgMail = require("@sendgrid/mail");
+
+// Initialize SendGrid
+sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
 exports.handler = async (event) => {
   console.log("📩 SNS Event:", JSON.stringify(event, null, 2));
@@ -12,29 +13,28 @@ exports.handler = async (event) => {
       const message = JSON.parse(record.Sns.Message);
       const { email, token } = message;
 
-      const link = `https://${process.env.DOMAIN}/v1/validateEmail?email=${encodeURIComponent(
+      const verificationLink = `https://${process.env.DOMAIN}/v1/validateEmail?email=${encodeURIComponent(
         email
       )}&token=${token}`;
 
-      const params = {
-        Source: process.env.SOURCE_EMAIL,
-        Destination: { ToAddresses: [email] },
-        Message: {
-          Subject: { Data: "Verify your email" },
-          Body: {
-            Text: {
-              Data: `Hello,\n\nPlease verify your account by clicking:\n${link}\n\nThis link expires in 1 minute.`,
-            },
-          },
-        },
+      const msg = {
+        to: email,
+        from: process.env.SENDER_EMAIL, // Must match verified domain
+        subject: "Verify your Email",
+        text: `Hello,\n\nPlease verify your account:\n${verificationLink}\n\nThis link expires in 1 minute.`,
+        html: `
+          <p>Hello,</p>
+          <p>Please verify your account by clicking the link below:</p>
+          <a href="${verificationLink}" target="_blank">${verificationLink}</a>
+          <p>This link expires in 1 minute.</p>
+        `,
       };
 
-      // ✅ Send the email
-      await ses.send(new SendEmailCommand(params));
+      await sgMail.send(msg);
 
       console.log(`✅ Sent verification email to ${email}`);
     } catch (err) {
-      console.error("❌ Error sending email:", err);
+      console.error("❌ SendGrid Error:", err);
     }
   }
 };
