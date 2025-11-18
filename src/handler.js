@@ -21,7 +21,7 @@ exports.handler = async (event) => {
         to: email,
         from: process.env.SENDER_EMAIL, // Must match verified domain
         subject: "Verify your Email",
-        text: `Hello,\n\nPlease verify your account:\n${verificationLink}\n\nThis link expires in 1 minute.`,
+        text: `Hello,\n\nPlease verify your account for ass9 code review:\n${verificationLink}\n\nThis link expires in 1 minute.`,
         html: `
           <p>Hello,</p>
           <p>Please verify your account by clicking the link below:</p>
